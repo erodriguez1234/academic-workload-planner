@@ -10,6 +10,7 @@ from workload_planner.availability import (
     WeeklyAvailability, expand_weekly_availability, localize_datetime,
 )
 from workload_planner.estimator import estimate_duration
+from workload_planner.estimation_ui import canvas_estimates
 from workload_planner.display import format_datetime
 from workload_planner.canvas_ui import canvas_assignment_inputs
 from workload_planner.loaders import load_assignments
@@ -95,19 +96,32 @@ def assignment_inputs(
             st.session_state["duration_save_warning"] = "Saved duration adjustments could not be loaded. Review the minutes before planning."
         st.session_state["canvas_adjustments_loaded"] = True
     for estimate in estimates:
-        st.session_state.setdefault(f"minutes_{estimate.assignment_id}", saved.get(estimate.assignment_id, estimate.estimated_minutes))
+        key = f"minutes_{estimate.assignment_id}"
+        if estimate.assignment_id in saved:
+            st.session_state[key] = saved[estimate.assignment_id]
+        elif st.session_state["planning_source"] == "Canvas":
+            st.session_state[key] = estimate.estimated_minutes
+        else:
+            st.session_state.setdefault(key, estimate.estimated_minutes)
     if "duration_save_warning" in st.session_state:
         st.warning(st.session_state["duration_save_warning"])
     st.subheader("1. Review your workload")
+    canvas_mode = st.session_state["planning_source"] == "Canvas"
+    if canvas_mode:
+        for warning in st.session_state.get("canvas_estimation_warnings", ()):
+            st.warning(warning)
+        fallbacks = sum(estimate.method == "rule_based_v1" for estimate in estimates)
+        st.caption(f"{len(estimates) - fallbacks} local Qwen estimates; {fallbacks} rule-based fallbacks. Review provisional minutes below; explanations are available in Adjust working minutes. Re-import to retry unavailable services.")
     st.dataframe([
         {"Assignment": assignment.title, "Course": assignment.course,
          "Deadline": format_datetime(assignment.due_at, st.session_state["student_timezone"]),
          "Original estimate (min)": estimate.estimated_minutes,
-         "Plan with (min)": st.session_state[f"minutes_{assignment.assignment_id}"]}
+         "Plan with (min)": st.session_state[f"minutes_{assignment.assignment_id}"],
+         **({"Estimate source": "Rule-based fallback" if estimate.method == "rule_based_v1" else "Local Qwen"} if canvas_mode else {})}
         for assignment, estimate in zip(assignments, estimates)
     ], hide_index=True, width="stretch")
     with st.expander("Adjust working minutes"):
-        st.caption("Estimates are provisional active-work defaults. Your changes only affect this plan.")
+        st.caption("Estimates are provisional active working minutes. Your planning edits stay separate from automatic estimates.")
         if st.session_state["planning_source"] == "Canvas":
             st.caption("Canvas minute adjustments are saved privately on this computer and reused after re-import or browser refresh.")
         for assignment, estimate in zip(assignments, estimates):
@@ -224,7 +238,14 @@ def main() -> None:
         except (OSError, ValueError) as error:
             st.error(f"Could not load the sample assignments: {error}")
             return
-    estimates = [estimate_duration(assignment) for assignment in assignments]
+    estimation_signature = ()
+    if source == "Canvas" and assignments:
+        automatic = canvas_estimates(assignments, st.session_state["canvas_client"],
+                                     st.session_state.get("canvas_import_revision", 0))
+        estimates = [decision.estimate for decision in automatic.decisions]
+        estimation_signature = automatic.signature
+    else:
+        estimates = [estimate_duration(assignment) for assignment in assignments]
     if "start_date" not in st.session_state:
         reset_demo(estimates)
     context = planning_inputs(estimates)
@@ -239,7 +260,7 @@ def main() -> None:
     deadline_choices, deadline_context, deadlines_ready = deadline_inputs(assignments, context[0], source)
     weekly = weekly_inputs()
     signature = (
-        source, context, tuple(overrides.items()), weekly, google_context, deadline_context,
+        source, context, tuple(overrides.items()), weekly, google_context, deadline_context, estimation_signature,
         tuple((a.assignment_id, a.title, a.course, a.due_at) for a in assignments),
     )
 

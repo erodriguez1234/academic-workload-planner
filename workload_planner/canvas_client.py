@@ -12,7 +12,9 @@ from email.message import Message
 from http.client import HTTPException, HTTPResponse
 from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
+
+from workload_planner.tls import verified_https_context
 
 
 class CanvasClientError(Exception):
@@ -59,7 +61,7 @@ class CanvasClient:
             raise ValueError("token must be nonblank text without whitespace or control characters")
         self._base_url = base_url.rstrip("/")
         self._token = token
-        self._opener = build_opener(_NoRedirect())
+        self._opener = build_opener(_NoRedirect(), HTTPSHandler(context=verified_https_context()))
 
     @classmethod
     def from_environment(cls) -> "CanvasClient":

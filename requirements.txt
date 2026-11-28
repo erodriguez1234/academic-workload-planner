@@ -3,3 +3,5 @@ streamlit==1.66.0
 keyring==25.7.0
 google-auth==2.62.1
 google-auth-oauthlib==1.5.0
+pypdf==7.1.0
+certifi==2026.10.19

@@ -390,3 +390,18 @@ def test_switching_to_canvas_with_invalid_timezone_still_allows_correction(canva
     app.text_input(key="student_timezone").set_value("America/Los_Angeles").run()
     app.button(key="use_current_dates").click().run()
     assert not app.exception and not app.error
+
+
+def test_title_inference_updates_fallback_but_preserves_student_minutes(canvas):
+    canvas[1].return_value[0]["name"] = "Read Chapter 2"
+    app = imported(canvas_page())
+    assert not app.exception
+    assert app.dataframe[0].value["Type"].tolist() == ["reading", "quiz"]
+    assert app.number_input(key=f"minutes_{FIRST_ID}").value == 60
+    app.number_input(key=f"minutes_{FIRST_ID}").set_value(85).run()
+    # A fresh import can change the suggested type/minutes, never the student's edit.
+    canvas[1].return_value[0]["name"] = "Research Paper"
+    app.button(key="canvas_import").click().run()
+    assert not app.exception
+    assert app.dataframe[0].value["Type"].tolist() == ["essay", "quiz"]
+    assert app.number_input(key=f"minutes_{FIRST_ID}").value == 85

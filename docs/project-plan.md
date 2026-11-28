@@ -240,7 +240,114 @@ The estimate may then be adjusted using:
 
 The rules must remain visible and explainable so their behavior can be evaluated.
 
-## 12. Machine-Learning Strategy
+## 12. Estimation Experiments and Machine-Learning Strategy
+
+### Agreed local LLM milestone — November 17, 2026 (steps 1–4 implemented; live review/evaluation pending)
+
+Selected direction: run the application locally and use Qwen3:4b through local Ollama.
+Eric supplied an Apple M1 Pro/16 GB Mac and reported successful manual inference; increment 2
+subsequently verified the installed local Qwen3:4b model/API using fictional requests. Cloud inference,
+public/multiuser hosting, and a purchased domain are not part of this milestone.
+
+**Milestone outcome:** selected assignments automatically receive provisional conservative
+LLM estimates when descriptions and relevant readable PDF content establish enough usable
+information about the work. Students review estimates/explanations in the existing Review
+your workload section and choose planning minutes. No separate request-estimate button.
+Insufficient content or failed/invalid responses use unchanged rule_based_v1, including
+the 90-minute unknown-type fallback. Independent student adjustments must never be silently
+overwritten. Scheduling constraints and reviewed Calendar export remain unchanged.
+
+#### Information sufficiency and conservative estimates
+
+- Establish the deliverable, approximate work quantity, and major requirements. Judge
+  substance, not text length. A brief specific description can suffice; long vague text may
+  not. Missing minor details permit clearly stated assumptions. Do not invent problem counts,
+  writing lengths, required sources, or project features.
+- The model should return either a sufficient/estimated result with planning minutes and an
+  explanation, or insufficient_information with a specific reason and no model time estimate.
+  Python validates responses and known retrieval/extraction gaps; model confidence alone
+  does not establish sufficiency or accuracy. Essential inaccessible problems, instructions,
+  or diagrams require fallback when remaining content cannot establish scope.
+- Estimate active comprehension, rereading, analysis, planning, composing, problem solving,
+  testing/debugging, rehearsal, and revision as applicable. Exclude breaks, distractions,
+  waiting, and unattended runtime. Reading/typing throughput alone does not capture this work.
+- Favor the upper end of a plausible range, not the absolute worst case. State uncertain
+  assumptions, avoid double-counting and stacked safety buffers, and validate positive whole
+  minutes, explanation/provenance, and range/breakdown consistency where included. No deadline
+  urgency adjustment to workload. Conservative estimates cannot guarantee enough time.
+
+#### PDF input and component boundaries
+
+- Combine Canvas descriptions with relevant assignment PDF text; start with selectable-text
+  PDFs, synthetic fixtures, and mocked retrieval. Download/extract locally in separate modules.
+  Actual Canvas-file access and private local inference trials need their own authorized scope.
+- Distinguish instruction pages from assigned reading; deduplicate repeated requirements.
+  Preserve useful numbering/page references and detect missing tables, diagrams, problems,
+  empty extraction, or conflicting instructions. Do not silently treat incomplete text as a
+  complete assignment. Bound downloads/input/request time; retrieve only authorized relevant
+  files without leaking credentials to arbitrary hosts. Defer scans/OCR, complex visual
+  interpretation, other file formats, and arbitrary external-link crawling.
+- Treat HTML, PDF text, and model output as untrusted data. No executable document instructions,
+  Canvas/Calendar tools, or credentials for the model; no private prompt/response logging by
+  default. Keep transport, content preparation, estimation, scheduling, and UI separate.
+
+#### Automatic estimation and independent planning minutes
+
+- Estimate selected work after import/selection and reuse unchanged results. Normal widget
+  reruns, availability edits, and planning-date changes must not repeatedly call the model.
+  Relevant content/model/prompt-policy changes invalidate reuse; failures must not cause
+  endless retries. Later implementation should finish bounded attempts before generation,
+  with compact progress/fallback information rather than silently changing a generated plan.
+- Keep results in the existing workload review/adjustment area. Preserve student edits across
+  re-estimation, reruns, imports, and the existing Canvas adjustment persistence behavior.
+  Estimation does not automatically generate schedules or authorize Calendar writes.
+- Private Git-ignored JSON reuse is now implemented in .local/estimation_cache.json, separate
+  from adjustments, with seven-day/500-entry/2 MB limits and owner-only atomic writes. No
+  raw prompts/PDFs/source descriptions; saved explanations may contain private details. No
+  database is needed; local execution does not technically prohibit a future local database.
+
+#### Evidence and alternatives
+
+Eric reports usable direct estimates from actual PDF problem/instruction text for a speech
+(1.8–2.2 hours), sigma-notation review (45–60 minutes), and Calculus III min/max/Lagrange
+multipliers (1.8–2.2 hours). A paired trial rejected a brief description, accepted the complete
+problem text, and returned an estimate Eric considered usable. These retrospective manual
+reports are encouraging, not a measured dataset or proof of general improvement. Initial
+vague-content trials underestimated; reported latency of 20–25 seconds was informal and not
+separated into cold/warm requests. Do not incorporate private trial material into test fixtures.
+
+Direct LLM estimation with a sufficiency check is the current plan. The explored alternative
+of LLM workload extraction plus Python timing formulas is deferred unless evaluation justifies
+it. No model training or personalization is implied. Compare against actual active completion
+minutes, retain rule-based comparisons, and track underestimation, excess reserved time,
+latency, and failure rate. Synthetic paired-content tests assess behavior, not accuracy.
+
+**Review boundary:** Eric authorized increments 1–4, now complete with mocked page/backend
+tests, synthetic PDF extraction and earlier fictional local model checks. Stop for review.
+Private live Canvas-file/page verification and actual-time evaluation remain unperformed.
+
+#### Increment 1 implemented contract
+
+`llm_estimator.py` adds a provider Protocol, a frozen input snapshot, and two frozen validated
+outcomes: SufficientEstimate(estimated_minutes, explanation) and InsufficientInformation(reason).
+The strict provider JSON uses status `sufficient` or `insufficient_information`, with exactly
+the corresponding fields. Reject extra/duplicate fields, malformed JSON, booleans/floats/string
+minutes, and non-finite numbers. Ranges/breakdowns are deferred from this minimal version.
+
+`estimate_with_provider` returns an EstimationDecision containing a DurationEstimate, a stable
+fallback reason (or None), and any validated assessment. Provenance comes from configured
+provider/model identity. Expected failures/insufficiency use unchanged baseline minutes/method,
+with an explained fallback. Known essential-content gaps and oversized input skip the provider.
+There are no retries, truncation, automatic reads, or swallowed programming/configuration bugs.
+
+Operational limits: 1–100,000 minutes (matching planning controls), 2,000 explanation/reason
+characters, 60,000 input characters across course/title/description/document text, and 16,000
+response characters. Timeout defaults to 60 seconds and accepts finite values above zero
+through 300. A future transport must enforce timeouts and bounded reads; the wrapper only
+passes the timeout and handles reported failures. No Ollama prompt/transport, PDF extraction,
+cache, UI integration, or student adjustment changes yet. 69 new mocked cases; 602 total pass.
+
+### Historical regression proposal — deferred
 
 Machine learning will not be required for the first functional version.
 
@@ -263,7 +370,10 @@ The trained model will be compared against:
 
 A machine-learning model will only replace the baseline if it produces a meaningful improvement on previously unseen data.
 
-Hosted AI estimation and local Qwen/Ollama inference were not part of the original MVP. As of November 16, the user requests LLM estimation as the next milestone; no provider/model/runtime has been selected or implemented. A pretrained local model could later be compared with the rules using actual completion times, response latency, and failure rates. Calling a model does not automatically personalize it or train it. Local execution requires suitable hardware; remote web deployment would need access to a model service. Retain the rule-based baseline and fallback if this experiment is pursued.
+LLM inference was not part of the original MVP. The November 17 policy above supersedes the
+November 16 undecided-provider discussion. A pretrained model is being evaluated as an
+inference component, not a trained regression model. Retain the rule-based comparison and
+fallback; no measured accuracy improvement or personalized training exists yet.
 
 ## 13. Scheduling Strategy
 
@@ -579,6 +689,183 @@ The project does not require a highly accurate machine-learning model or a produ
 
 ## 21. Current Status
 
+### November 28 — checkpoint verification
+
+Eric authorized committing/pushing the local LLM milestone and title classification. Fresh
+suite: 859 tests pass in 34.10 seconds; dependency and whitespace checks pass. Personal notes,
+temporary poster work, and ignored local data are excluded. No additional application behavior
+changed during checkpoint preparation. User review/evaluation remains the next project task.
+
+### November 23 — title hints for the original six fallback categories
+
+A separate pure classifier infers quiz/discussion/reading/homework/essay/programming from
+clear Canvas assignment titles after explicit quiz/discussion metadata is checked. Only title
+text is used; conflicting/vague titles and unsupported types remain unknown. Reading Quiz is
+quiz; specific types override generic homework. No new defaults: rule_based_v1 remains unchanged,
+Qwen stays primary, stable IDs/student edits remain independent. Import caption explains hints.
+55 added cases including Streamlit override preservation; 859 total pass. Re-import required
+for existing snapshots. No accuracy claim, dependency, private request, commit or push.
+
+### November 18 follow-up — Canvas content-storage compatibility
+
+Fresh import now reports unsupported_location. The adapter omitted the officially documented
+*.canvas-user-content.com storage domain; allow HTTPS/443 subdomains with no Canvas token or
+cookies, retaining all PDF/redirect/URL checks. Eight regression cases cover direct/redirect
+success and hostile variants; 804 tests pass. Preparation policy v4 invalidates old session
+judgments. Actual rejected private hostname was not inspected; user re-import must verify
+Homework #10. No live private API/model calls or cache deletion.
+
+### November 18 follow-up — supplied Homework #10 PDF
+
+The supplied local PDF extracts all four pages/eight exercises (7,060 characters), with
+visual/symbol warnings only. Eric's latest help identifies **file retrieval failure**, not
+model rejection; exact Canvas access/download cause still needs the new diagnostic on retry.
+No private Canvas requests or real-model transmission of this homework were performed.
+File errors now carry allowlisted, safe categories (metadata/download HTTP status, blocked
+location, lock, connection and content validation). Non-PDF Canvas file bodies are not
+retrieved; identified non-PDF files are warnings rather than hard PDF failures. Notes-page
+links were already skipped. Failed actual PDFs still block.
+An additional reproducible issue: supplied text + short reconstructed description exceeds
+12,000 prompt bytes (12,586). Combined prompt cap is now 16,000 UTF-8 bytes, with no truncation
+and unchanged context/output/time limits. Preparation v3 + cap change invalidate prior reuse
+keys without deleting private files. Ten regression cases added; 796 tests pass. User re-import
+is needed to identify the actual retrieval failure; do not claim it is fixed yet.
+
+### November 18 correction — usable text gets an LLM assessment
+
+- Eric's reported missing-content help confirms pre-model rejection for PDF-backed homework;
+  exact private file cause not inspected. Fixed confirmed blanket blocking of all preparation
+  issues: readable PDF graphics/suspect symbols and unsupported/embedded reference links now
+  become explicit warnings, not automatic fallback. Actual unreadable/failed/overlimit PDF
+  content still blocks. Qwen may estimate when the remaining text establishes workload scope.
+- Added specific content help, model insufficiency reason, and typed prompt-overflow fallback.
+  PDF-linked jobs run first; display order unchanged. Per-task timeouts no longer suppress
+  later tasks; definite unavailability still does. No student-edit or Calendar changes.
+- automatic_v2/pdfprep_v2 and sufficiency_v3 invalidate prior cached judgments without clearing
+  user files. Six new cases; 786 total pass. A fictional math PDF with graphics/reference link
+  reached real local Qwen and received 45 minutes. Actual Homework #10 remains for user review.
+
+### November 18 repair — Python HTTPS trust
+
+- Canvas connection error reproduced without tokens as SSLCertVerificationError; missing
+  default Python CA file. Added project-local verified HTTPS context augmenting default roots
+  with installed certifi, declared directly in requirements. Canvas API/PDF openers use it;
+  no TLS verification bypass or system/global changes. Tokenless HTTP 401 confirms TLS works,
+  not private authentication. Streamlit restarted for user retry. 780 total tests pass.
+
+### November 18 increment 4 — automatic Streamlit estimation and reuse
+
+- Selected Canvas work now uses the description/PDF/local-Qwen pipeline before workload
+  controls and generation. Sample mode keeps rule_based_v1 and the historical demo unchanged.
+  Existing Review your workload gains compact progress/source/fallback status; no estimate button.
+- automatic_estimation owns orchestration; estimation_ui is a thin Streamlit adapter;
+  estimate_cache owns private local JSON reuse. No new dependency. Existing connection is
+  cloned in memory for file reads; never reloads credentials or gives them to Qwen.
+- Session memoization prevents repeated work on reruns/reselection. Fresh imports recheck
+  linked PDF bytes/text before durable model reuse, catching edits at unchanged URLs. Keys
+  hash connection scope, source/type, configured model/prompt/preparation settings, text/issues
+  and PDF digests. Same-tag manual weight replacement is not independently detected.
+- Successful/model-insufficient outcomes persist seven days, at most 500 entries/2 MB, atomic
+  0600 writes in ignored .local/estimation_cache.json. No raw inputs, PDFs, credentials or IDs;
+  explanations are private result text. Transient/content-retrieval failures stay session-only.
+  Corrupt storage is preserved; errors warn without blocking session estimates.
+- Missing model/timeout stops repeated model attempts for the import. Explicit re-import
+  retries transient failures. Automatic inference limit 30s; batch 90s soft budget checked
+  between tasks/after preparation. In-flight bounded PDF preparation can exceed the soft budget.
+- Automatic results never become student adjustments. Untouched planning minutes follow new
+  estimates; explicit/saved edits remain authoritative. Source/document/result signatures keep
+  old plan reviews stale even when edited minutes match. No automatic Calendar writes or
+  schedule generation; reviewed export and recovery remain covered by existing regressions.
+- Baseline 742 passed in 22.29s; new tests first failed with missing modules. 34 new tests,
+  776 total pass; cache and new transports are isolated globally in tests. Includes AppTest
+  automatic calls/reuse/edits/fallback, PDF bridge, budget handling and cache durability/expiry.
+- No private live files, Canvas/model/Calendar requests, model downloads, new dependencies,
+  commits or pushes. Next: user review in local app and agreed real-file verification, then
+  actual-active-time evaluation. Do not claim measured improvement from these tests.
+
+### November 17 increment 3 — readable PDF backend complete
+
+- Added description-local Canvas link discovery/context/identity, separate authorized metadata/
+  byte transport, isolated selectable-text extraction, and prepared-input bridge to step-1
+  validation/fallback. No app call sites, rule-based estimator, scheduler, student adjustments,
+  Calendar behavior, cache or automatic UI changed. No private live Canvas files or model calls.
+- PDF downloads stay in memory; subprocess receives bytes via stdin and returns page-marked
+  text/issues. Added necessary pinned pypdf==7.1.0 in .venv only. No PDF retention or OCR.
+- Canvas credentials go only to configured origin on initial requests; redirects are validated
+  and credentialless. Course-scoped metadata and file identity are checked, plus MIME/byte
+  signatures/length, allowed HTTPS storage hosts, bounded redirects/reads/time. Unsupported
+  external/custom hosts fall back rather than leaking credentials or crawling arbitrary sites.
+- Limits: 5 MB/PDF, 20 pages, 60,000 extracted characters, five documents, 20 description
+  links; 128 KB metadata; 45-second/file network budget and up-to-15-second socket waits.
+  Extraction child has 10-second parent timeout, five-second CPU cap where supported, and
+  library decoding limits. No strict RAM cap or absolute trickle-proof network timeout claimed.
+- Detectable blank/encrypted/corrupt/overlimit/visual content is reported. Some math, tables,
+  diagrams and reading-order errors cannot be detected. Conservative flags include decorative
+  graphics and unresolved external/non-PDF links; this can reject otherwise sufficient work.
+  Optional context is preserved, not automatically classified as required. Any known gap skips
+  inference; overbudget model input still falls back without silent truncation.
+- Preparation is tied to assignment ID/source fingerprint and deduplicates a file within one
+  assignment, retaining labels/context. Instruction pages are not automatically assigned reading.
+- Baseline 652 passed in 18.76 seconds. Tests first failed with missing modules; 90 new offline
+  cases cover actual synthetic PDF extraction, mocked transport/security, association, bounds,
+  no saved PDFs and estimator fallback. Full suite 742 passed; pip check clean. No commit/push.
+- See handoff implemented-step-3 section for exact interfaces/limits. Stop for review before
+  step 4 (automatic UI/reuse); live private file verification requires an explicit scope.
+
+### November 17 increment 2 — local Ollama adapter and fictional live checks
+
+- Added ollama_provider.py using standard-library HTTPConnection to fixed loopback Qwen3:4b;
+  no downloads, proxies, redirects, hosted fallback, credentials, tools, or retries. Provider
+  extracts bounded final content; outcome validation remains in llm_estimator.py.
+- System policy/schema implements conservative active minutes and sufficiency assessment.
+  Data is a separate untrusted JSON message. v2 adds missing-attachment guidance after the
+  initial nonthinking prompt invented a problem count. This is evidence that model sufficiency
+  judgment alone is insufficient; future content preparation must preserve known gaps.
+- Default think=false; explicit thinking=True available for comparison. Initial thinking-enabled
+  complete inputs produced rejected envelopes at 52.44/52.19 seconds; precise causes were not
+  captured. Final v2 nonthinking brief input declined in 3.28 seconds; complete six-question
+  calculus text estimated 45 minutes in 3.04/2.54 seconds. These are fictional smoke results,
+  not completion-time accuracy or controlled cold/warm measurements. Model was already resident.
+- Socket budgets/deadline checks, bounded chunk reads, response closure, HTTP/error translation,
+  and rejection of incomplete/length-limited/tool-call/unexpected-model responses are tested.
+  Budgets: 12,000 system/data UTF-8 bytes, 128,000 HTTP response bytes, 16,384 context tokens,
+  2,048 output tokens. Overbudget input fails rather than being silently truncated.
+- Baseline 602 passed; 50 new offline HTTP cases; full suite 652 passed. Opt-in reproduction:
+  `.venv/bin/python -m scripts.check_ollama_estimation` (three fictional requests; never part
+  of default pytest). No new dependencies, private assignments or Canvas/Calendar calls.
+- No rule-based/scheduler/UI/student-adjustment changes. No PDF extraction, reuse cache,
+  automatic page integration, commit, or push. Review this adapter before increment 3.
+
+### November 17 increment 1 — mocked contract and fallback complete
+
+- Baseline rerun: 533 passed in 19.05 seconds. Added the separate provider contract/parser/
+  fallback module and 69 synthetic/mocked tests, after observing the expected missing-module
+  failure. Full suite: 602 passed. No dependency or live/private provider/API request.
+- See section 12 and the handoff for exact outcomes, bounds, failure reasons, and timeout
+  responsibilities. No changes to rule_based_v1, student edits, scheduling, or Calendar behavior.
+- No actual information assessment/prompt or model transport is implemented; supplied mock
+  responses exercise handling only. PDF, cache, automatic estimation UI, and live trials remain
+  future increments. Stop for Eric's review before increment 2. No commit/push.
+- Earlier documentation edits in this working tree are preserved. The documentation-only
+  authorization below is historical and superseded by Eric's request for increment 1.
+
+### November 17 decisions — local automatic estimation, documentation only
+
+- Application code remains at the rule-based checkpoint. No LLM provider integration, PDF
+  retrieval/extraction, sufficiency checker, or estimate cache has been implemented.
+- Selected Qwen3:4b/local Ollama on Eric's M1 Pro/16 GB Mac; manual tests are user-reported,
+  not agent verification. Sufficient descriptions/PDF text permit conservative direct LLM
+  estimates; missing essential content and failures use rule_based_v1. Keep student edits
+  independent. Automatic selected-assignment estimation will use the existing workload UI.
+- Section 12 and [the handoff](llm-estimation-handoff.md) hold the agreed policy, evidence,
+  boundaries, and staged implementation. They supersede earlier provider-undecided and
+  explicit-estimation-button proposals. AGENTS.md/README were not edited in this scoped update;
+  their undecided-provider wording predates these decisions.
+- Last verified earlier in this conversation: 533 tests passed in 18.74 seconds; local main
+  and GitHub main matched f7215a3. This documentation update does not imply a new test run.
+- Eric explicitly requested not to start increment 1 yet. No application/test/dependency
+  changes, model downloads, private API/model requests, commits, or pushes in this update.
+
 ### November 16 checkpoint — ready for LLM estimation work
 
 - 533 tests pass; baseline local MVP and additional Canvas/Calendar workflow implemented.
@@ -811,26 +1098,38 @@ The earlier September-to-December schedule and proposed October 6-to-November 2 
 
 ## 22. Immediate Next Tasks
 
-Current next step: design and implement the first small, tested LLM-estimation increment.
-Read [the complete handoff](llm-estimation-handoff.md) before editing.
+**Current next action: user review of completed increment 4.** No further milestone is authorized.
+Earlier documentation/increment-1 holds were superseded by Eric's later requests. Read section 12 and
+[the complete handoff](llm-estimation-handoff.md) before the next implementation task.
 
-1. Verify Git state, source, and the 533-test checkpoint using the project's .venv.
-2. Explain the estimator interface and proposed files. Clarify local versus hosted inference,
-   model choice/hardware, and budget/privacy constraints before dependent setup. Local
-   Qwen/Ollama was discussed but is not a selected or installed solution.
-3. Define a separate provider boundary, bounded structured response, positive whole-minute
-   validation, explanation/method provenance, timeout/error handling, and rule-based fallback.
-   Start with mocked responses and synthetic content; no live model or private API data needed.
-4. Preserve the existing estimator as the baseline, student overrides, scheduling/accounting,
-   Canvas read-only behavior, reviewed Calendar export, and historical sample demo.
-5. Add a clearly labeled, explicit UI estimation action only in a subsequent reviewed increment;
-   avoid repeated inference on Streamlit reruns. Do not silently overwrite student adjustments.
-6. Evaluate against actual active completion times when available; model output is provisional,
-   not automatically trained/personalized or proven more accurate than the baseline.
+1. For the next requested increment, verify Git/source and rerun the 859-test baseline with
+   the project's .venv, preserving existing changes. Explain files/interfaces and new Python
+   syntax before writing behavior.
+2. Completed first focused increment: synthetic/mocked tests, separate provider/result contract,
+   information-sufficiency outcomes, strict positive whole-minute/explanation/provenance
+   validation, and explained baseline fallback. Test malformed/missing/invalid output,
+   insufficient information, timeout, unavailable model and provider failures; establish
+   bounds and validate ranges/breakdown sums if included. No live inference, PDF retrieval,
+   UI changes, or cache yet. Stop after this tested component for review.
+3. Completed local Ollama/Qwen3:4b transport and fictional paired checks. Review configuration,
+   timing/quality limitations and the opt-in smoke command. A controlled cold/warm benchmark
+   remains future evaluation. No automatic model download or hosted-provider fallback.
+4. Completed selectable-text PDF preparation/extraction with synthetic fixtures, mocked file
+   retrieval and explicit estimator bridge. Review documented limitations. Obtain appropriate
+   scope before actual private Canvas-file/local-model testing; scans/OCR remain deferred.
+5. Completed automatic selected-assignment estimation, private JSON reuse, compact progress/
+   fallback status and existing review/help explanations. No estimate button, repeated work
+   on normal reruns, endless retries, or silent override edits. Review in the local app;
+   private live-file verification remains a separate agreed check.
+6. Preserve sample dates, manual/skip undated planning, scheduler/accounting, Canvas read-only
+   behavior, busy-time checks, reviewed exports/re-exports, and unfinished-export recovery.
+7. Evaluate against actual active completion time when available, comparing with the baseline
+   and tracking shortfalls, excess time, latency, and failures. Manual promising trials and
+   synthetic tests do not establish accuracy or personalization.
 
-Only inference design/mocked implementation is planned next, not a database, model training,
-public deployment, multiuser OAuth, Canvas feeds, or automatic Calendar reconciliation. Do not
-restore removed module inference or the deleted-session review panel.
+Database work, model training, public/multiuser deployment, Canvas feeds, hybrid timing-formula
+implementation, and broader Calendar reconciliation remain deferred. Do not restore removed
+module inference or the deleted-session review panel. Do not add unnecessary dependencies.
 
 Historical implementation sequence:
 

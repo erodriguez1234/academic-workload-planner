@@ -6,6 +6,7 @@ from math import isfinite
 from urllib.parse import urlsplit
 
 from workload_planner.canvas_client import CanvasClient, CanvasClientError
+from workload_planner.assignment_classification import infer_title_type
 from workload_planner.models import Assignment
 
 
@@ -53,7 +54,7 @@ def _submission_status(record: dict[str, object]) -> tuple[str, bool]:
 def convert_assignment(
     record: dict[str, object], course: dict[str, object], site_url: str,
 ) -> ImportedAssignment:
-    """Preserve the user's effective due_at; never infer type from prose.
+    """Preserve effective due_at and prefer explicit type metadata over title hints.
 
     The API applies date overrides for the requesting student. all_dates can
     contain other students' deadlines and must not replace due_at. Missing
@@ -80,6 +81,8 @@ def convert_assignment(
         kind = "quiz"
     elif types == ["discussion_topic"]:
         kind = "discussion"
+    elif isinstance(record.get("name"), str):
+        kind = infer_title_type(record["name"])
     points = record.get("points_possible")
     if isinstance(points, (float, int)) and not isfinite(points):
         raise ValueError("points_possible must be finite")

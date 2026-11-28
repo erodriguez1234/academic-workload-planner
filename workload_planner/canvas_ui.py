@@ -30,6 +30,7 @@ def _clear_snapshot() -> None:
         st.session_state.pop(key, None)
     st.session_state["result"] = None
     st.session_state["result_signature"] = None
+    st.session_state["canvas_import_revision"] = st.session_state.get("canvas_import_revision", 0) + 1
 
 
 def forget_saved_token(site: str) -> None:
@@ -199,7 +200,7 @@ def canvas_assignment_inputs() -> list[Assignment]:
          "Assignment ID": item.assignment.assignment_id}
         for item in snapshot.items
     ], hide_index=True, width="stretch")
-    st.caption("Only explicit quiz/discussion metadata determines type. Unknown types use the provisional 90-minute fallback. Submitted, graded, excused, and unknown-status work starts unchecked; grading does not guarantee that no further work is needed.")
+    st.caption("Type uses explicit Canvas quiz/discussion metadata first, then clear title hints for quiz, discussion, reading, homework, essay, or programming. Ambiguous titles remain unknown. Selected work is estimated locally when sufficient content is available; otherwise provisional type-based defaults apply. Submitted, graded, excused, and unknown-status work starts unchecked; grading does not guarantee that no further work is needed.")
     by_assignment = {item.assignment.assignment_id: item for item in snapshot.items}
     selected = st.multiselect(
         "Assignments to schedule", options=list(by_assignment),

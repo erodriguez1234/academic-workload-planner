@@ -50,7 +50,7 @@ def test_ids_survive_renames_and_do_not_collide_across_courses_or_sites(record: 
     (["external_tool"], "unknown"), (["none"], "unknown"), ([], "unknown"),
     (["online_quiz", "online_upload"], "unknown"), (None, "unknown"),
 ])
-def test_type_mapping_does_not_guess_from_title(record: dict, types: object, expected: str) -> None:
+def test_explicit_metadata_or_ambiguous_title_mapping(record: dict, types: object, expected: str) -> None:
     item = convert_assignment({**record, "submission_types": types}, COURSE, SITE)
     assert item.assignment.assignment_type == expected
     if expected == "unknown":
@@ -131,3 +131,32 @@ def test_other_attendance_related_assignments_are_not_hidden(record):
     client = Mock()
     client.list_assignments.return_value = [{**record, "name": "Attendance reflection essay"}]
     assert len(import_courses(client, [COURSE], SITE).items) == 1
+
+
+@pytest.mark.parametrize("title, kind, minutes", [
+    ("Quiz 2", "quiz", 30),
+    ("Discussion Board 2", "discussion", 45),
+    ("Read Chapter 2", "reading", 60),
+    ("Written Homework #10", "homework", 90),
+    ("Research Paper", "essay", 180),
+    ("Programming Assignment", "programming", 180),
+])
+def test_unknown_canvas_type_uses_title_and_existing_fallback_defaults(record, title, kind, minutes):
+    source = {**record, "name": title}
+    before = deepcopy(source)
+    item = convert_assignment(source, COURSE, SITE)
+    assert item.assignment.assignment_type == kind
+    assert estimate_duration(item.assignment).estimated_minutes == minutes
+    assert estimate_duration(item.assignment).method == "rule_based_v1"
+    assert source == before
+
+
+@pytest.mark.parametrize("types, kind", [(["online_quiz"], "quiz"), (["discussion_topic"], "discussion")])
+def test_explicit_canvas_type_wins_over_conflicting_title(record, types, kind):
+    item = convert_assignment({**record, "name": "Programming Essay", "submission_types": types}, COURSE, SITE)
+    assert item.assignment.assignment_type == kind
+
+
+def test_full_description_does_not_classify_an_ambiguous_title(record):
+    item = convert_assignment({**record, "name": "Assignment 2", "description": "Read a chapter. Write an essay. Take a quiz."}, COURSE, SITE)
+    assert item.assignment.assignment_type == "unknown"

@@ -111,8 +111,11 @@ its UI are removed. Deleted confirmed exports are detected automatically; unfini
 recovery remains. The owner reported successful live export/re-export; automated verification
 uses mocks and synthetic records, not live private API calls.
 
-**Next requested milestone:** LLM-assisted time estimation. No LLM/provider/runtime or trained
-personalized model is implemented. Keep rule_based_v1, its fallback, and student overrides.
+**LLM milestone — November 18:** selected Canvas assignments automatically use the local
+Qwen3:4b/PDF pipeline with rule-based fallback and private local result reuse. Sample mode
+keeps the historical rule-based demo. Integration is verified with mocked AppTest connections;
+real private Canvas/PDF/page verification remains a user review step. 859 tests pass. No trained
+personalized model exists. Keep rule_based_v1, its fallback, and student overrides.
 Start with [the LLM handoff](docs/llm-estimation-handoff.md). Older dated entries below record
 historical checkpoints; the project plan's current status and next tasks take precedence.
 
@@ -410,10 +413,15 @@ API for those courses, not every item visible elsewhere in Canvas. Re-import exp
 Failed refreshes clear the previous snapshot; changing courses hides results until re-import.
 
 Stable IDs include the Canvas site, course ID, and assignment ID. The importer preserves the
-requesting student's effective `due_at`; null remains **No deadline**. Only explicit
-`online_quiz` and `discussion_topic` submission types map to quiz/discussion. Uploads,
-text entries, external tools, and ambiguous types use `unknown` and the existing provisional
-90-minute fallback. Neither titles nor file extensions establish essay/programming categories.
+requesting student's effective `due_at`; null remains **No deadline**. Explicit
+`online_quiz` and `discussion_topic` submission types take precedence. Otherwise, a separate
+classifier uses clear title phrases for the six existing types: quiz (30 minutes), discussion
+(45), reading (60), homework (90), essay (180), and programming (180). For example, Read Chapter 2
+maps to reading, Written Homework #10 to homework, and Reading Quiz to quiz. Conflicting or
+vague titles remain unknown (90 minutes); quiz preparation and reading responses are not forced
+into quiz/reading defaults. Description HTML and file extensions are not classification inputs.
+These remain provisional type defaults when Qwen cannot estimate; student edits stay independent.
+Re-import to apply title classification. The core rule_based_v1 estimator is unchanged.
 
 Submitted, graded, pending-review, excused, and unknown-status work remains visible and starts
 unchecked. Grading does not prove that no further work is needed; you may explicitly select
@@ -601,6 +609,86 @@ A `.env.example` file may be included to document the required environment varia
 
 ## Running the Project
 
+Canvas HTTPS uses the default Python trust store augmented with certifi's CA bundle. This
+also covers linked PDF downloads on Python installations missing the default certificate
+file. Certificate/hostname verification stays enabled; no system certificate changes are
+needed. certifi is declared directly in requirements.txt.
+
+Open Ollama with the already-installed `qwen3:4b`, start Streamlit, and import/select Canvas
+assignments normally. No separate estimation button is needed. Selected work is prepared and
+estimated before Generate schedule is available; compact progress appears while this runs.
+Review your workload shows the original automatic estimate, its source (Local Qwen or
+Rule-based fallback), and independent Plan with minutes. Hover the adjustment input's help
+icon for the explanation. Student edits survive re-estimation and browser refreshes.
+
+Ordinary reruns and reselection reuse session results. Fresh imports/reloads recheck linked
+PDF content, then reuse unchanged model estimates for up to seven days. Explicit Import
+assignments retries transient model/download failures. A definitely unavailable model prevents
+repeated attempts for that import; one assignment timing out does not disable later tasks.
+PDF-linked work is attempted first while table order stays unchanged. The baseline stays available.
+Automatic inference has a 30-second limit and a 90-second soft batch budget checked between
+tasks; in-progress bounded PDF work can exceed that batch budget. No background changes to
+an already-generated schedule occur. Calendar export still requires preview and approval.
+
+Ignored `.local/estimation_cache.json` stores owner-only estimate minutes/method/explanation,
+timestamps and opaque content/configuration keys, at most 500 entries/2 MB. It contains no
+raw descriptions, titles/course fields, assignment IDs, PDFs, prompts, or tokens, but model
+explanations may contain private academic details. Keep it private. It is separate from
+`.local/duration_adjustments.json`; automatic results never become student adjustments.
+Transient failures are session-only. Corrupt/unwritable cache warns without being overwritten
+or blocking session estimates. Different Canvas tokens use separate opaque cache scopes.
+
+The PDF backend is now connected to the Canvas page. Install the pinned
+`pypdf==7.1.0` dependency using the project `.venv` and requirements.txt. Its offline checks are:
+
+```bash
+.venv/bin/python -m pytest tests/test_assignment_documents.py tests/test_canvas_files.py tests/test_pdf_text.py -v
+```
+
+The backend discovers links only in the assignment description, preserving assignment ID,
+link text and context. CanvasFileClient reads course-scoped metadata and downloads approved
+PDFs into memory. Credentials stay on the Canvas origin; supported storage redirects are
+credentialless (including documented *.canvas-user-content.com storage). No PDFs are saved to Downloads, the repository, or a cache.
+
+`prepare_assignment_content(assignment, file_client, course_id=...)` returns plain description,
+labeled/page-marked PDF text and issues. `estimate_prepared_assignment(assignment, prepared,
+provider)` explicitly calls the existing estimator wrapper; missing-content issues bypass
+Qwen and use rule_based_v1. No saved token is read automatically by these helpers.
+
+Initial limits are 5 MB/PDF, 20 pages, five linked documents, and a 10-second isolated parser
+timeout. Scanned/encrypted/corrupt/overlimit or failed linked PDF files cause fallback. Usable
+text with visual/symbol warnings and unvisited external/reference links is sent to Qwen for
+scope assessment, without inventing missing requirements. Missing diagrams or malformed math
+cannot always be detected. Adjustment help reports content limitations and valid model reasons.
+Known non-PDF Canvas attachments are skipped after metadata without downloading their bodies.
+Specific retrieval diagnostics distinguish metadata/download HTTP failures and validation limits.
+Link context identifies optional material for
+later interpretation; the code does not assume every linked page is assigned reading.
+The existing Ollama input budget still applies, without silent truncation. Live private
+Canvas-file verification and OCR remain separate work; page integration and result reuse
+are implemented, with no PDF retention.
+
+Optional local-model smoke check, separate from the app and default pytest suite:
+
+```bash
+.venv/bin/python -m scripts.check_ollama_estimation
+```
+
+This requires Ollama already running locally with `qwen3:4b` installed. It sends three
+fictional requests to `127.0.0.1:11434` and prints timing, outcomes, and estimates; it reads no
+saved connections or private assignments and downloads nothing. It exits nonzero if the
+brief/complete-content outcomes do not match expectations. Model estimates can vary; this
+is not an accuracy benchmark. Start Ollama manually if unavailable; no cloud fallback runs.
+
+The adapter uses structured JSON and defaults to thinking disabled after faster successful
+synthetic trials; the initial thinking-enabled trials rejected complete responses. Its v2
+policy explicitly rejects missing attachment scope after one earlier trial invented a problem
+count. Known missing-content checks remain essential; prompt instructions are not guarantees.
+The system-plus-data prompt budget is 16,000 UTF-8 bytes; excess content uses fallback
+rather than silent truncation. PDF preparation and UI integration are implemented;
+longer-input handling remains future work. The Ollama adapter adds no Python dependencies;
+PDF extraction adds pypdf.
+
 The current checkpoint was verified with Python 3.13, pytest 9.1.1, and Streamlit 1.66.0. Use Python 3.11 or newer for this code, including ISO 8601 deadlines ending in `Z`.
 
 From the repository root on macOS/Linux, create an environment once if `.venv` does not already exist:
@@ -659,10 +747,12 @@ for assignment in assignments:
 - Existing `Assignment` and `DurationEstimate` validation runs at construction; later field edits bypass it. New scheduling models are frozen.
 - Assignment loading still accepts non-finite points (NaN/infinity) and duplicate IDs. `ScheduleResult` rejects duplicate requested task IDs.
 - The baseline scheduler enforces the documented placement policies; step 6 adds independent constraint checks in tests and readable failure messages. Greedy leftovers do not prove infeasibility.
-- Streamlit is pinned to the tested version; pytest and transitive dependencies are not fully pinned. The latest full suite has 533 passing cases; tests do not establish prediction accuracy or exhaustive correctness.
-- Estimates currently use only normalized assignment type. Unknown Canvas types often receive
-  the 90-minute fallback; titles/descriptions/points do not yet influence predictions. LLM
-  estimation is the next requested experiment, with no measured accuracy improvement yet.
+- Streamlit is pinned to the tested version; pytest and transitive dependencies are not fully pinned. The latest full suite has 859 passing cases; tests do not establish prediction accuracy or exhaustive correctness.
+- Sample estimates use normalized assignment type. Selected Canvas work uses local Qwen when
+  content is sufficient; missing/unsupported content and failures use the baseline (unknown
+  types: 90 minutes). No measured accuracy improvement exists yet. Replacing model weights
+  under an unchanged tag is not independently detected by result reuse; cached results expire
+  after seven days or change with input/configuration policy.
 - No database, actual-completion tracking, personalized training, public/multiuser deployment,
   or automatic moving/deleting of existing Google events is implemented.
 - The scheduler's deadline priority is correct: time after a deadline cannot help an earlier
